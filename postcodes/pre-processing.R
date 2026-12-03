@@ -1,12 +1,14 @@
-## ONS Postcode Directory (August 2026) ##
+## ONS Postcode Directory (November 2026) ##
+# Code last updated: 2026-12-03
 
 # Source: ONS Open Geography Portal
-# Publisher URL: https://geoportal.statistics.gov.uk/datasets/ons::ons-postcode-directory-august-2026/about
+# Publisher URL: https://geoportal.statistics.gov.uk/datasets/ons::ons-postcode-directory-november-2026/about
 # Licence: Open Government Licence 3.0
 
 # NOTES:
 #       Care must be taken to ensure that the boundary data, (wards, MSOAs, LSOAs) is kept up to date otherwise NAs will appear in the data against some postcodes
 #       Use the GeoJSON API option from the ONS GeoPortal to obtain the data and then discard the coordinates as the JSON option only returns max 1000 records
+#       2026-12-03: Following the decision to refer to Trafford localities as neighbourhoods, a new variable for neighbourhoods has been introduced and the localities one will be deprecated
 
 # load necessary packages ---------
 library(tidyverse) ; library(jsonlite) ; library(httr) ; library(sf)
@@ -44,11 +46,11 @@ lsoa <- st_read("https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/servi
 
 
 # Download the postcodes file ---------
-pcode_file_reference <- "ONSPD_AUG_2026_UK" # makes it easier to change this once here than throughout the code below
+pcode_file_reference <- "ONSPD_NOV_2026_UK" # makes it easier to change this once here than throughout the code below
 
-# https://geoportal.statistics.gov.uk/datasets/ons::ons-postcode-directory-august-2026/about
+# https://geoportal.statistics.gov.uk/datasets/ons::ons-postcode-directory-november-2026/about
 tmp <- tempfile(fileext = ".zip")
-GET(url = "https://www.arcgis.com/sharing/rest/content/items/9e5a92a3cfb14dc7ad43d6ea7a7b8c7f/data",
+GET(url = "https://www.arcgis.com/sharing/rest/content/items/c30935856807445cb57da840abf54b29/data",
     write_disk(tmp))
 
 unzip(tmp, exdir = pcode_file_reference) # extract the contents of the zip
@@ -89,16 +91,17 @@ gm_postcodes <- read_csv(paste0(pcode_file_reference, "/Data/", pcode_file_refer
   left_join(lsoa, by = "lsoa_code") %>%
   select(postcode, date_introduced, date_terminated, is_active, la_code, la_name, ward_code, ward_name, msoa_code, msoa_hcl_name, lsoa_code, lsoa_name, oa_code, lon, lat)
 
-# Filter for just postcodes in Trafford and add localities info
+# Filter for just postcodes in Trafford and add neighbourhood info
 trafford_postcodes <- gm_postcodes %>%
   filter(la_name=="Trafford") %>%
-  mutate(locality = 
+  mutate(neighbourhood = 
            case_when(
              ward_name %in% c("Ashton upon Mersey", "Brooklands", "Manor", "Sale Central", "Sale Moor") ~ "Central",
              ward_name %in% c("Gorse Hill & Cornbrook", "Longford", "Lostock & Barton", "Old Trafford", "Stretford & Humphrey Park") ~ "North",
              ward_name %in% c("Altrincham", "Bowdon", "Broadheath", "Hale", "Hale Barns & Timperley South", "Timperley Central", "Timperley North") ~ "South",
-             ward_name %in% c("Bucklow-St Martins", "Davyhulme", "Flixton", "Urmston") ~ "West")) %>%
-  select(postcode, date_introduced, date_terminated, is_active, la_code, la_name, locality, ward_code, ward_name, msoa_code, msoa_hcl_name, lsoa_code, lsoa_name, oa_code, lon, lat)
+             ward_name %in% c("Bucklow-St Martins", "Davyhulme", "Flixton", "Urmston") ~ "West"),
+         locality = neighbourhood) %>% # THIS IS TEMPORARY TO MAINTAIN EXISTING SCHEMA FOR A LIMITED TIME. "Localities" in Trafford are now referred to as "Neighbourhoods"
+  select(postcode, date_introduced, date_terminated, is_active, la_code, la_name, locality, neighbourhood, ward_code, ward_name, msoa_code, msoa_hcl_name, lsoa_code, lsoa_name, oa_code, lon, lat)
 
 # Test for any NAs - resolve if any are found (except for date_terminated which is allowable to be NA)
 colSums(is.na(gm_postcodes))
